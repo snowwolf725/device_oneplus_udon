@@ -137,9 +137,6 @@ OF_FLASHLIGHT_ENABLE := 1
 OF_FL_PATH1 := /sys/class/leds/led:torch_0
 OF_FL_PATH2 := /sys/class/leds/led:switch_0
 OF_USE_LEGACY_BATTERY_SERVICES := 1
-# realme/QTI AIDL vibrator HAL needs a real IVibratorCallback on on();
-# passing nullptr leaves the constant effect playing indefinitely in recovery.
-TW_NO_HAPTICS := false
 TW_SUPPORT_INPUT_AIDL_HAPTICS := true
 OF_QUICK_BACKUP_LIST := /boot;/data;/super;
 FOX_TARGET_DEVICES := udon,aston,CPH2487,OP5961L1

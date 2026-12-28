@@ -5,8 +5,14 @@
 #
 
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/pb_udon.mk
+    $(LOCAL_DIR)/fox_udon.mk \
+    $(LOCAL_DIR)/omni_udon.mk \
+    $(LOCAL_DIR)/twrp_udon.mk
 
 COMMON_LUNCH_CHOICES := \
-    pb_udon-bp2a-eng \
-    pb_udon-bp2a-userdebug
+    fox_udon-eng \
+    fox_udon-userdebug \
+    omni_udon-eng \
+    omni_udon-userdebug \
+    twrp_udon-eng \
+    twrp_udon-userdebug
