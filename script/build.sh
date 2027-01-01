@@ -122,11 +122,29 @@ mkdir -p "$STAGE/of16/system/bin" "$STAGE/of16/system/lib64"
 cp -a "$OF16_ROOT/system/etc" "$STAGE/of16/system/etc"
 cp -a "$OF16_ROOT/system/bin/recovery" "$STAGE/of16/system/bin/recovery"
 cp -a "$OF16_ROOT/system/bin/linker64" "$STAGE/of16/system/bin/linker64"
+# of16_boot.sh calls nsprop twice inside the child namespace; the second call
+# happens after /system is rebound to /of16/system, so nsprop must exist there.
+cp -a "$SCRIPT_DIR/nsprop" "$STAGE/of16/system/bin/nsprop"
 for t in minadbd fsck.f2fs e2fsck make_f2fs mke2fs toybox sh logcat resetprop; do
     [ -e "$OF16_ROOT/system/bin/$t" ] && cp -a "$OF16_ROOT/system/bin/$t" "$STAGE/of16/system/bin/"
 done
-for t in mount umount rm cp mv mkdir sync dmesg sleep; do
-    ln -sfn toybox "$STAGE/of16/system/bin/$t"
+# foxstart.sh (/sbin/foxstart.sh) and "chmod 0755 /sbin/*" run after /system
+# is rebound to /of16/system; carry over the full toybox/toolbox applet set
+# (especially chmod, grep, sed, cut, getprop, ...) and small utilities.
+for p in "$OF16_ROOT/system/bin/"*; do
+    base="$(basename "$p")"
+    case "$base" in
+        recovery|linker64|sh|adbd|fastbootd|charger|fox|init|minadbd) continue ;;
+    esac
+    if [ -L "$p" ]; then
+        tgt="$(readlink "$p")"
+        case "$tgt" in
+            /*|init|linker64|mke2fs|ziptool|pigz) continue ;;
+        esac
+        cp -a "$p" "$STAGE/of16/system/bin/"
+    elif [ -f "$p" ] && [ "$(stat -c %s "$p")" -lt 1048576 ]; then
+        cp -a "$p" "$STAGE/of16/system/bin/"
+    fi
 done
 
 # DT_NEEDED closure of recovery + minadbd against the OF16 library directory.
@@ -177,6 +195,9 @@ cp -a "$SCRIPT_DIR/device.toml" "$OF16_ROOT/skyward/device.toml"
 chmod 644 "$OF16_ROOT/skyward/device.toml"
 chmod 755 "$OF16_ROOT/system/bin/skyward-recovery" "$OF16_ROOT/system/bin/nsprop" \
           "$OF16_ROOT/system/bin/of16_boot.sh"
+# OF16 stores /sbin/* as 0644 in cpio and relies on runtime chmod; set 0755 in
+# the image too so /sbin/foxstart.sh never exits with error 126.
+find "$OF16_ROOT/sbin" -maxdepth 1 -type f -exec chmod 755 {} +
 rm -rf "$OF16_ROOT/skyward_env.tgz" "$OF16_ROOT/a14ks" "$OF16_ROOT/system/bin/payload"
 
 echo "=== [5/7] patch init.rc (service recovery + udon USB configfs) ==="
