@@ -1,0 +1,144 @@
+[device]
+# The phone is the OnePlus Ace 2, codename udon: the Chinese model is PHK110
+# and the one sold elsewhere CPH2487, and their firmware runs on either. This
+# one carries CPH2487 (ro.build.version.ota = CPH2487_11.A.01_001_202411190312,
+# OTA CPH2487_14.0.0.810(EX01)), which the About page prints as the system's
+# own version. Its Android product name is ossi: every partition's build.prop
+# carries ossi in ro.product.model, so that is what the system itself reports
+# and what recovery's prop.default says. The market name is used here, since
+# that is what the settings page shows the owner.
+codename = "udon"
+brand = "OnePlus"
+model = "OnePlus Ace 2"
+ab = true
+soc = { hans = "第一代骁龙®8+移动平台", hant = "Snapdragon® 8+ Gen 1 行動平台", en = "Snapdragon® 8+ Gen 1 Mobile Platform" }
+os_version_prop = "ro.build.display.id"
+# The stock recovery's USB setup carries adb and fastboot only; offering
+# MTP beside them resets the port on OnePlus phones; mtp.rc now handles both.
+mtp = true
+# OnePlus's SELinux policy refuses the loop worker the use of a file the
+# recovery opened, so the vndk APEX cannot be mounted while enforcing.
+permissive = true
+
+[modules]
+# The same module sources Skyward native uses; Cmd::Load resolves each name
+# from the first source that holds it, with its modules.dep dependencies.
+sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
+load = ["pinctrl_lpi_dlkm", "oplus_bsp_tp_syna_comnon", "oplus_bsp_tp_tcm_S3910", "synaptics_tcm2", "oplus_nfc", "q6_dlkm", "audio_pkt_dlkm", "lpass_cdc_tx_macro_dlkm", "lpass_cdc_va_macro_dlkm", "lpass_cdc_wsa2_macro_dlkm", "lpass_cdc_wsa_macro_dlkm", "wcd938x_slave_dlkm", "tfa98xx-v6_dlkm", "swr_haptics_dlkm", "stub_dlkm", "hdmi_dlkm", "bt_fm_slim", "machine_dlkm", "frpc-adsprpc"]
+
+# Cmd::Services does not call hand_over(); of16_ns_child.sh applies these
+# three ownership changes after skyward-recovery load has created the nodes.
+[[owners]]
+user = "media"
+group = "media"
+mode = 0o664
+paths = ["/dev/adsprpc-smd"]
+
+[[owners]]
+user = "media"
+group = "media"
+mode = 0o644
+paths = ["/dev/adsprpc-smd-secure"]
+
+[[owners]]
+user = "media"
+group = "audio"
+mode = 0o660
+paths = ["/sys/kernel/snd_card/card_state"]
+
+# The full Skyward native pre-key service chain, in the same order.
+# Cmd::Services starts them with the same uid/gid/groups/capabilities,
+# environment and LD_LIBRARY_PATH as Skyward native before keys::start().
+[[service]]
+path = "/vendor/bin/audioadsprpcd"
+args = ["audiopd"]
+libraries = ["/vendor/lib64", "/system/lib64"]
+user = "media"
+groups = ["media"]
+environment = { ADSP_LIBRARY_PATH = ";/system/lib/rfsa/adsp;/system/vendor/lib/rfsa/adsp;/dsp;/vendor/dsp;/odm/lib/rfsa/adsp;/vendor/lib/rfsa/adsp" }
+
+[[service]]
+path = "/vendor/bin/pd-mapper"
+libraries = ["/vendor/lib64", "/system/lib64"]
+user = "system"
+groups = ["system"]
+
+[[service]]
+path = "/system/bin/sh"
+args = ["-c", "sleep 1"]
+oneshot = true
+user = "root"
+groups = ["root"]
+
+[[service]]
+path = "/system/bin/sh"
+args = ["-c", "echo 1 > /sys/fs/selinux/enforce"]
+oneshot = true
+user = "root"
+groups = ["root"]
+
+[[service]]
+path = "/system/bin/sh"
+args = ["-c", "s=$(cat /sys/class/remoteproc/remoteproc1/state 2>/dev/null); [ \"$s\" = running ] || echo start > /sys/class/remoteproc/remoteproc1/state 2>/dev/null; :"]
+oneshot = true
+user = "root"
+groups = ["root"]
+
+[[service]]
+path = "/system/bin/sh"
+args = ["-c", "sleep 1; echo 0 > /sys/fs/selinux/enforce; i=0; while [ ! -e /sys/kernel/aud_dev/state ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done; chown media:audio /sys/kernel/aud_dev/state 2>/dev/null; chmod 660 /sys/kernel/aud_dev/state 2>/dev/null; i=0; while [ ! -e /sys/kernel/snd_card/card_state ] && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done; chown media:audio /sys/kernel/snd_card/card_state 2>/dev/null; chmod 660 /sys/kernel/snd_card/card_state 2>/dev/null; :"]
+oneshot = true
+user = "root"
+groups = ["root"]
+
+[[service]]
+path = "/odm/bin/hw/vendor-oplus-hardware-performance-V1-service"
+libraries = [
+    "/mnt/system/system/lib64",
+    "/odm/lib64",
+    "/vendor/lib64",
+    "/vendor/lib64/hw",
+    "/apex/com.android.vndk.v32/lib64",
+    "/system/lib64",
+]
+user = "root"
+groups = ["root", "system", "readproc"]
+
+[[service]]
+path = "/vendor/bin/hw/vendor.qti.hardware.AGMIPC@1.0-service"
+libraries = [
+    "/mnt/system/system/lib64",
+    "/vendor/lib64",
+    "/vendor/lib64/hw",
+    "/apex/com.android.vndk.v32/lib64",
+    "/system/lib64",
+]
+user = "system"
+groups = ["system", "audio", "media", "oem_2901", "wakelock"]
+capabilities = ["BLOCK_SUSPEND", "SYS_NICE"]
+
+[[service]]
+path = "/vendor/bin/sh"
+args = ["/vendor/bin/init.kernel.post_boot.sh"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root", "system", "wakelock", "graphics"]
+
+[[service]]
+path = "/odm/bin/hw/vendor.oplus.hardware.nfc_aidl-service"
+libraries = ["/mnt/system/system/lib64", "/system/lib64", "/vendor/lib64", "/vendor/lib64/hw", "/odm/lib64"]
+user = "nfc"
+groups = ["nfc"]
+
+[[service]]
+path = "/odm/bin/hw/vendor.oplus.hardware.nfcExtns-service"
+libraries = ["/mnt/system/system/lib64", "/system/lib64", "/vendor/lib64", "/vendor/lib64/hw", "/odm/lib64"]
+user = "system"
+groups = ["nfc", "system"]
+
+[[service]]
+path = "/odm/bin/hw/vendor.nxp.hardware.nfc@1.2-service"
+libraries = ["/mnt/system/system/lib64", "/system/lib64", "/vendor/lib64", "/vendor/lib64/hw", "/odm/lib64"]
+user = "nfc"
+groups = ["nfc", "drmrpc", "system"]
